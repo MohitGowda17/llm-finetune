@@ -1,0 +1,2 @@
+-r requirements.txt
+unsloth==2026.12.17

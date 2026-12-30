@@ -1,0 +1,14 @@
+model_name: Qwen/Qwen2.5-1.5B-Instruct
+system_prompt: "Answer briefly and accurately, in the same language as the question."
+raw_data: data/raw/qa.jsonl
+split_dir: data/splits
+seed: 42
+val_fraction: 0.10
+test_fraction: 0.15
+use_unsloth: false
+max_length: 512
+max_new_tokens: 128
+eval_batch_size: 8
+lora: {r: 16, alpha: 32, dropout: 0.05,
+       target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]}
+train: {learning_rate: 2.0e-4, epochs: 3, batch_size: 8, grad_accum: 2}
