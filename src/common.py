@@ -4,7 +4,11 @@ from pathlib import Path
 import yaml
 
 def load_config(path="configs/config.yaml"):
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    cfg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    if cfg.get("labels_file"):  # put the allowed labels in the prompt
+        labels = json.loads(Path(cfg["labels_file"]).read_text(encoding="utf-8"))
+        cfg["system_prompt"] += " Intents: " + ", ".join(labels)
+    return cfg
 
 def read_jsonl(path):
     with open(path, encoding="utf-8") as f:
