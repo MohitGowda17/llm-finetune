@@ -1,10 +1,12 @@
 """Build English + Kannada intent data from MASSIVE (CC BY 4.0, Amazon Science).
 python -m src.prepare_massive"""
-import random
+import json, random, tarfile, urllib.request
 from pathlib import Path
 from .common import write_jsonl, write_json, file_sha256
 
-BASE = "hf://datasets/AmazonScience/massive@refs%2Fconvert%2Fparquet"
+URL = "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-dataset-1.1.tar.gz"
+ARCHIVE = Path("outputs/massive-1.1.tar.gz")
+PARTITIONS = {"train": "train", "validation": "dev", "test": "test"}
 LANGS = {"en": "en-US", "kn": "kn-IN"}
 SIZES = {"train": 3000, "validation": 500, "test": None}  # per language; None = all
 NAMES = {"train": "train", "validation": "val", "test": "test"}
@@ -27,19 +29,26 @@ def pick_ids(id_to_intent, n, seed):
                 chosen.append(buckets[name].pop())
     return sorted(chosen)
 
+def read_locale(tar, locale):
+    name = next(n for n in tar.getnames()
+                if n.endswith(f"data/{locale}.jsonl") and "/._" not in n)
+    return [json.loads(line) for line in tar.extractfile(name).read().decode("utf-8").splitlines() if line]
+
 def main():
-    from datasets import load_dataset
-    manifest, labels = {"seed": SEED}, None
+    if not ARCHIVE.exists():
+        ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
+        print("Downloading MASSIVE...")
+        part = ARCHIVE.with_suffix(".part")
+        urllib.request.urlretrieve(URL, part)
+        part.rename(ARCHIVE)
+    with tarfile.open(ARCHIVE) as tar:
+        raw = {lang: read_locale(tar, locale) for lang, locale in LANGS.items()}
+    labels = sorted({r["intent"] for rows in raw.values() for r in rows})
+    manifest = {"seed": SEED}
     for split, n in SIZES.items():
-        data = {}
-        for lang, locale in LANGS.items():
-            url = f"{BASE}/{locale}/massive-{split}.parquet"
-            ds = load_dataset("parquet", data_files={"data": url})["data"]
-            intent = ds.features["intent"]
-            if not hasattr(intent, "int2str"):
-                raise SystemExit("Intent names are missing from the download; stop here.")
-            labels = labels or sorted(intent.names)
-            data[lang] = {r["id"]: (r["utt"], intent.int2str(r["intent"])) for r in ds}
+        data = {lang: {r["id"]: (r["utt"], r["intent"]) for r in rows
+                       if r["partition"] == PARTITIONS[split]}
+                for lang, rows in raw.items()}
         shared = set(data["en"]) & set(data["kn"])
         ids = pick_ids({i: data["en"][i][1] for i in shared}, n, SEED)
         rows = [{"question": data[lang][i][0], "answer": data[lang][i][1],
