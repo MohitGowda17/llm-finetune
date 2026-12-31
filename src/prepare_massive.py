@@ -8,7 +8,7 @@ URL = "https://amazon-massive-nlu-dataset.s3.amazonaws.com/amazon-massive-datase
 ARCHIVE = Path("outputs/massive-1.1.tar.gz")
 PARTITIONS = {"train": "train", "validation": "dev", "test": "test"}
 LANGS = {"en": "en-US", "kn": "kn-IN"}
-SIZES = {"train": 3000, "validation": 500, "test": None}  # per language; None = all
+SIZES = {"train": 1000, "validation": 500, "test": None}  # per language; None = all
 NAMES = {"train": "train", "validation": "val", "test": "test"}
 OUT = Path("data/massive")
 SEED = 42
